@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BIKE-0</title>
+<style>
+body{margin:0;background:#0d1117;color:#e6edf3;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.6}
+main{max-width:860px;margin:0 auto;padding:48px 24px}
+h1{font-size:2rem;margin:0 0 8px}
+.desc{color:#9da7b3;font-size:1.1rem;margin:0 0 8px}
+.forknote{background:#1c2129;border:1px solid #30363d;border-radius:8px;padding:10px 14px;color:#9da7b3;font-size:.9rem;margin:16px 0}
+.forknote a{color:#6ea8fe}
+article{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:24px 28px;margin-top:20px}
+article h1,article h2,article h3{margin-top:1.2em}
+article a{color:#6ea8fe}
+article img{max-width:100%}
+article pre{background:#0d1117;padding:12px;border-radius:8px;overflow-x:auto}
+article code{background:#1c2129;padding:2px 6px;border-radius:4px;font-size:.9em}
+article pre code{background:none;padding:0}
+footer{margin-top:28px;font-size:.95rem}
+footer a{color:#6ea8fe;text-decoration:none;border:1px solid #30363d;border-radius:8px;padding:10px 16px;display:inline-block}
+</style></head><body><main>
+<h1>BIKE-0</h1>
+<p class="desc">Open-source bicycle part compatibility engine + inventory system. Tells you if t</p>
+<div class="forknote">This is a fork of <a href="https://github.com/Burhanaddinzm/BIKE-0">Burhanaddinzm/BIKE-0</a>, kept for reference and contributions. It is not an original project.</div>
+<article><h1>Bike[0] — Core Inventory &amp; Compatibility Graph API</h1>
+<p>The data layer and workshop UI for a budget bicycle-parts hub. It sells used parts from stripped donor bikes, Chinese generics and OEM parts under a <strong>no-return, zero-fault</strong> policy, so every compatibility answer has to be right, or it has to say it doesn't know.</p>
+<ul>
+<li><strong>Compatibility graph:</strong> parts link to the physical standards they use (BB shells, steerers, axles, freehubs, cable-pull families, brake and motor mounts…). A rule engine with 55 connection checks and 5 whole-bike rules returns <em>fits / fits with kit / data missing / does not fit</em>.</li>
+<li><strong>Zero-fault inventory:</strong> nothing is listed until its catalog data is human-verified, it's graded and photographed, and its measurements match the spec (a "30.9" seatpost that measures 31.6 is blocked).</li>
+<li><strong>Donor-bike intake:</strong> strip a known bike into pre-identified parts, or describe parts and let the offline parser, an AI model, or both suggest a match for human review.</li>
+<li><strong>Frankenstein builds:</strong> assemble a bike from stock slot by slot; each slot shows what in stock fits.</li>
+</ul>
+<p><strong>Stack:</strong> Node 22 · TypeScript · Fastify 5 · PostgreSQL 16 · Zod 4 · React 19 + Vite. No ORM, no graph database, no paid services required.</p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Build check on a bike schematic</th>
+<th>Verification gate</th>
+<th>Overview</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a target="_blank" rel="noopener noreferrer" href="docs/screenshots/build.png"><img src="docs/screenshots/build.png" alt="Build" style="max-width: 100%;"></a></td>
+<td><a target="_blank" rel="noopener noreferrer" href="docs/screenshots/verification-gate.png"><img src="docs/screenshots/verification-gate.png" alt="Gate" style="max-width: 100%;"></a></td>
+<td><a target="_blank" rel="noopener noreferrer" href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="Overview" style="max-width: 100%;"></a></td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<h3>Deploy (one command)</h3>
+<div class="highlight highlight-source-shell"><pre class="notranslate">docker compose up -d --build     <span class="pl-c"><span class="pl-c">#</span> → http://localhost:3000  (UI at /app, API docs at /docs)</span></pre></div>
+<p>That builds one image with the API and the workshop UI, starts Postgres, waits for it to be healthy, runs migrations, seeds the catalog <strong>only if the database is empty</strong>, and starts the API with a healthcheck. Data lives in the <code class="notranslate">pgdata</code> and <code class="notranslate">uploads</code> volumes, so rebuilds and restarts keep everything, including verifications you made. Optional settings go in <code class="notranslate">.env</code> (copy <code class="notranslate">.env.example</code>; every value has a default):</p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">POSTGRES_PASSWORD</code></td>
+<td><code class="notranslate">bike0</code></td>
+<td>Change for anything beyond your own machine</td>
+</tr>
+<tr>
+<td><code class="notranslate">API_KEYS</code></td>
+<td>empty (auth off)</td>
+<td>Comma-separated keys; enter one in the UI under Settings</td>
+</tr>
+<tr>
+<td><code class="notranslate">APP_PORT</code></td>
+<td><code class="notranslate">3000</code></td>
+<td>Host port</td>
+</tr>
+<tr>
+<td><code class="notranslate">DEFAULT_CURRENCY</code></td>
+<td><code class="notranslate">USD</code></td>
+<td>ISO 4217 code for new donors and items; existing records keep theirs</td>
+</tr>
+<tr>
+<td><code class="notranslate">SEED_ON_START</code></td>
+<td><code class="notranslate">if-empty</code></td>
+<td><code class="notranslate">always</code> re-applies seed specs (overwrites edits to seed parts), <code class="notranslate">false</code> disables</td>
+</tr>
+<tr>
+<td><code class="notranslate">DEMO_DATA</code></td>
+<td><code class="notranslate">false</code></td>
+<td><code class="notranslate">true</code> loads demo donors, stock and builds into an empty inventory</td>
+</tr>
+<tr>
+<td><code class="notranslate">AI_PROVIDER</code></td>
+<td><code class="notranslate">none</code></td>
+<td><code class="notranslate">anthropic</code> (+ <code class="notranslate">ANTHROPIC_API_KEY</code>) or <code class="notranslate">openai</code>; Ollama on the host works via <code class="notranslate">http://host.docker.internal:11434/v1</code></td>
+</tr>
+<tr>
+<td><code class="notranslate">STORAGE</code></td>
+<td><code class="notranslate">local</code></td>
+<td><code class="notranslate">s3</code> with <code class="notranslate">docker compose --profile s3 up -d --build</code> for bundled MinIO (bucket created automatically)</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p>Useful: <code class="notranslate">docker compose logs -f api</code>, <code class="notranslate">docker compose exec api node_modules/.bin/tsx src/seed/demo.ts --if-empty</code>, <code class="notranslate">docker compose down</code> (keeps data) / <code class="notranslate">down -v</code> (wipes it). Postgres is bound to <code class="notranslate">127.0.0.1</code> only.</p>
+<h3>Develop</h3>
+<div class="highlight highlight-source-shell"><pre class="notranslate">docker compose up -d db          <span class="pl-c"><span class="pl-c">#</span> just the database</span>
+cp .env.example .env
+npm install
+npm run seed                     <span class="pl-c"><span class="pl-c">#</span> migrate + seed parts/bikes + build the graph</span>
+npm run dev                      <span class="pl-c"><span class="pl-c">#</span> http://localhost:3000  → interactive docs at /docs</span>
+npm <span class="pl-c1">test</span>                         <span class="pl-c"><span class="pl-c">#</span> 48 unit + 27 integration tests (needs bike0_test DB)</span>
+npm run demo                     <span class="pl-c"><span class="pl-c">#</span> optional: donors, listed stock, a blocked part, AI queue, two builds</span></pre></div>
+<h3>Workshop UI</h3>
+<div class="highlight highlight-source-shell"><pre class="notranslate">npm run web:build                <span class="pl-c"><span class="pl-c">#</span> once: builds web/ → served by the API at http://localhost:3000/app/</span>
+<span class="pl-c"><span class="pl-c">#</span> or, while changing the UI:</span>
+npm run web:dev                  <span class="pl-c"><span class="pl-c">#</span> Vite on http://localhost:5173/app/ with hot reload, proxied to the API on :3000</span></pre></div>
+<p>A React + TypeScript admin app in <code class="notranslate">web/</code> for testing every part of the core:</p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Section</th>
+<th>What you can do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overview</td>
+<td>Inventory pipeline with the verification gate, catalog health, spend vs listed value, recent activity</td>
+</tr>
+<tr>
+<td>Donor bikes</td>
+<td>Register a donor; strip it from a bike model (tick recovered parts) or describe each part for AI identification</td>
+</tr>
+<tr>
+<td>Inventory</td>
+<td>Filter stock; per item: lifecycle, measurements checked live against the catalog spec, photo upload (drag and drop), grade/price, gated transitions with the exact blockers, which bikes it fits</td>
+</tr>
+<tr>
+<td>AI review</td>
+<td>Accept a catalog match (variants matching the extracted specs are highlighted), correct and create, or reject</td>
+</tr>
+<tr>
+<td>Builds</td>
+<td>Frankenstein builds on a bike schematic: every slot is a node coloured by its verdict; pick a slot to see what in stock (or in the catalog) fits and use it</td>
+</tr>
+<tr>
+<td>Bike models</td>
+<td>Stock builds with self-check; "what fits my bike" per slot; start a build from a bike</td>
+</tr>
+<tr>
+<td>Parts catalog</td>
+<td>Search, create/edit/duplicate with JSON specs + required-field list + allowed-values lookup, verify, graph neighbours</td>
+</tr>
+<tr>
+<td>Interfaces</td>
+<td>Browse standard nodes and every part attached; export the graph</td>
+</tr>
+<tr>
+<td>Tools</td>
+<td>Check two parts (load from catalog or type what-if specs), identify a part from text, rider fit</td>
+</tr>
+<tr>
+<td>Settings</td>
+<td>API key and your name for the audit log, tyre/rim table editor, graph rebuild</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<hr>
+<h2>1. Data model: a two-layer graph</h2>
+<pre class="notranslate"><code class="notranslate">            ┌──────────── interface nodes (physical standards) ────────────┐
+            │  bb_shell=BSA:68   seatpost=27.2   freehub=HG_8_10   ...     │
+            └──────▲──────────────▲───────────────▲────────────────────────┘
+                   │ uses         │ uses          │ uses            (part_interfaces)
+   ┌───────────────┴──┐   ┌───────┴──────┐  ┌─────┴────────┐
+   │ frame (catalog)  │══▶│ seatpost     │  │ cassette     │       (compat_edges:
+   └──────────────────┘fits└────────────┘  └──────────────┘        compatible | conditional
+            ▲                                                       + required adapters)
+            │ is-a
+   ┌────────┴─────────┐
+   │ inventory item   │  physical unit: measurements, grade, photos, price, status
+   └──────────────────┘
+</code></pre>
+<ul>
+<li><strong>Catalog parts:</strong> 24 part types with typed, validated specs. This includes <code class="notranslate">drive_unit</code>, <code class="notranslate">battery</code>, <code class="notranslate">ebike_display</code> and <code class="notranslate">dropper_remote</code>.</li>
+<li><strong>Interface nodes:</strong> 87 physical standards in the seed. They include BB shells, S.H.I.S. cups, crown races, axle spacing, freehub/cog interfaces, cable-pull families, IGH shifter families, brake mounts, rotor mounts, motor mounts, battery mounts, chainlines and single-speed widths.</li>
+<li><strong>Compat edges:</strong> materialized part-to-part verdicts across <strong>55 connection types</strong>. They are rebuilt automatically when <code class="notranslate">RULES_VERSION</code> changes or when the tyre/rim table is replaced.</li>
+<li><strong>Inventory items</strong> are physical units. Their <em>effective specs</em> are the catalog specs plus measured overrides: cut steerer length, thread length, worn rotor thickness, axle-to-crown and insertion depth.</li>
+</ul>
+<h2>2. The rule engine (<code class="notranslate">src/domain/</code>)</h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Verdict</th>
+<th>Meaning</th>
+<th>Sellable as "guaranteed fit"?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">compatible</code></td>
+<td>Fits as-is</td>
+<td>✅ (if all data is verified)</td>
+</tr>
+<tr>
+<td><code class="notranslate">conditional</code></td>
+<td>Fits <strong>only</strong> with the listed adapter, shim, spacer or bench-tuning</td>
+<td>Only as a kit</td>
+</tr>
+<tr>
+<td><code class="notranslate">unknown</code></td>
+<td>Required data is missing</td>
+<td>❌ never treated as a fit</td>
+</tr>
+<tr>
+<td><code class="notranslate">incompatible</code></td>
+<td>Does not fit</td>
+<td>❌</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<h3>Pairwise checks (55 connections)</h3>
+<ul>
+<li><strong>Frame/fork core:</strong> BB shell + width; crank spindle (JIS vs ISO, spindle length → chainline); crank spindle vs shell width; chainring clearance; S.H.I.S. cups; steerer and crown race (1" JIS 26.4 vs ISO 27.0); stems (quill bore, shims); bars and controls (22.2 vs 23.8); seatpost diameter/shim, minimum insertion, dropper routing and insertion depth; saddle rails.</li>
+<li><strong>Fork geometry:</strong> axle-to-crown vs the frame's design A2C. Within ±10mm passes; ±20mm is conditional with the approximate head-angle change; beyond that, or over max A2C or max travel, fails. A rigid fork in a suspension frame is caught.</li>
+<li><strong>Wheels/tyres:</strong> axle standard + spacing (with end-cap conversions); BSD; tyre clearance; tyre vs inner rim width (replaceable table); <strong>hookless rims only take tubeless-ready (TLE/TLR) tyres</strong>; hub motors need torque arms in open dropouts and are refused in QR suspension forks.</li>
+<li><strong>Drivetrains:</strong> derailleur cassettes on HG, HG-11, XD/XDR, Micro Spline and Campagnolo bodies; threaded freewheels; <strong>single-speed</strong> freewheels (they fit flip-flop hubs too); <strong>track cogs</strong>, refused on freewheel hubs ("suicide hub"); <strong>Nexus</strong> and <strong>3-spline</strong> IGH sprockets; single cogs on cassette bodies (needs a spacer kit).</li>
+<li><strong>Chain width:</strong> 5–8 speeds are one family; 9/10/11/12 are distinct; <strong>single-speed 1/8" vs 3/32"</strong> across chain, cog and chainring.</li>
+<li><strong>Shifting:</strong> rear pull families (Shimano legacy, Dyna-Sys, MTB-11/12, road-11, LinkGlide, SRAM 1:1, SRAM Exact, Campagnolo, microSHIFT Advent/Advent X/Acolyte); <strong>internal-hub shifters</strong> must match the hub; an IGH shifter can't drive a derailleur; a derailleur on a fixed gear is refused.</li>
+<li><strong>Cross-compatibility tables</strong> (<code class="notranslate">RD_CROSS</code>, <code class="notranslate">FD_CROSS</code>): documented cross-brand and cross-generation combinations come back <code class="notranslate">conditional</code> ("bench test &amp; tune"); everything else is strict equality. Examples: Shimano road-11 shifter + 10s Dyna-Sys derailleur; SRAM MTB front shifter + Shimano MTB FD; Shimano road legacy ↔ road-11 FD is explicitly incompatible.</li>
+<li><strong>Brakes:</strong> multiple mounts per frame/fork (best mount wins); caliper reach and nut type; disc mount types and adapters; lever pull (long-pull lever on short-pull brake is unsafe); hydraulic fluid and system; rotor mount; rotor size; <strong>rotor thickness vs the caliper's accepted range, using the measured thickness for used rotors.</strong></li>
+<li><strong>E-bike:</strong> a BB-shell conversion kit (Bafang BBS / Tongsheng) must match shell family and width, and comes with a clearance test-fit condition; frame motor mounts (Bosch Gen 2/3/4, STEPS, Yamaha, Brose, Bafang M) are matched exactly; motor crank interface; motor ↔ battery system and voltage (a generic battery is conditional); battery BMS current ≥ controller current; battery mount (bottle bosses / rack / integrated); display system; display clamp.</li>
+</ul>
+<h3>Whole-bike rules (5)</h3>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Rule</th>
+<th>What it checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">rd-capacity</code></td>
+<td>Derailleur wrap ≥ cassette spread + chainring spread</td>
+</tr>
+<tr>
+<td><code class="notranslate">steerer-length</code></td>
+<td><strong>Threadless:</strong> steerer ≥ head tube + headset stack + stem − 3. <strong>Threaded:</strong> steerer ≈ head tube + stack (too short = locknut won't engage; too long = spacers), and <strong>thread length reaches the top cup</strong></td>
+</tr>
+<tr>
+<td><code class="notranslate">chainline</code></td>
+<td>Derailleur: crank chainline (shifted by BB spindle length) vs frame design, which is derived from rear spacing if not stated (130→43.5, 135→48.5, 148 Boost→52, 157→55). Single/fixed/IGH: ring line vs sprocket line within 1.5mm</td>
+</tr>
+<tr>
+<td><code class="notranslate">chain-tension</code></td>
+<td>Single/IGH on vertical dropouts needs a tensioner; <strong>fixed on vertical dropouts is refused</strong>; horizontal/track/sliding dropouts or an eccentric BB pass</td>
+</tr>
+<tr>
+<td><code class="notranslate">ebike-system</code></td>
+<td>One motor; no BB with a mid-drive; one voltage; one system</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p>Required slots adapt to the bike: derailleur vs single/fixed/IGH, coaster brake (no rear brake or lever needed), disc (rotors), dropper (remote), e-bike (battery and display; no BB with a mid-drive).</p>
+<h2>3. Zero-fault inventory lifecycle</h2>
+<pre class="notranslate"><code class="notranslate">intake ─▶ categorized ─▶ measured ─▶ verified ─▶ listed ─▶ reserved ─▶ sold
+</code></pre>
+<p><code class="notranslate">verified</code> is refused (HTTP 422 <code class="notranslate">ZERO_FAULT_GATE</code>, with a list of blockers) unless:</p>
+<ol>
+<li>The catalog part is human-verified and complete (a per-type completeness gate with conditional fields).</li>
+<li>It has a condition grade and ≥ <code class="notranslate">MIN_PHOTOS_FOR_LISTING</code> <strong>uploaded</strong> photos.</li>
+<li>For <code class="notranslate">used</code> and <code class="notranslate">new_china</code> items, every required measurement matches the catalog spec within tolerance and every wear limit passes. Wear limits now cover battery resting voltage, battery capacity test (≥70%) and a motor bench run, alongside chains, rotors, tyres, pads and true.</li>
+</ol>
+<p><strong>Re-verification audit:</strong> when the completeness gate grows, as it did in this release (chainline, rotor thickness, fork A2C and so on), previously verified parts that no longer pass drop to <code class="notranslate">draft</code>. Their listed items go back to <code class="notranslate">measured</code>. This runs automatically on boot after a rules-version change, and every downgrade is written to <code class="notranslate">audit_log</code>.</p>
+<h2>4. AI categorization (text + photos)</h2>
+<pre class="notranslate"><code class="notranslate">text/photos ─▶ rule parser (offline) ─▶ part-number match ─▶ LLM / vision (optional) ─▶ merge ─▶ review queue
+</code></pre>
+<ul>
+<li><strong>Parser:</strong> Shimano part numbers and series, including Tourney → XTR, Claris → Dura-Ace, GRX, CUES and LinkGlide. It also knows SRAM MTB/Eagle/road groups, microSHIFT lines, internal hubs (Nexus, Alfine, Sturmey, Rohloff, i-Motion), coaster brakes, flip-flop/track hubs, 1/8" vs 3/32", Bafang/Tongsheng kits, voltage/watts/Wh, droppers (travel, routing, actuation), ETRTO sizes, axles, BB standards and brake types. Bare codes like <code class="notranslate">BBS02</code> are no longer mistaken for Shimano <code class="notranslate">BB-</code> parts.</li>
+<li><strong>Vision:</strong> item photos (up to <code class="notranslate">AI_MAX_IMAGES</code>) go to the model. It is told to <strong>transcribe printed part numbers, never estimate dimensions</strong>. The part number it reads is then matched against the catalog. Photo-only categorization works when an AI provider is configured.</li>
+<li>The parser wins conflicts; invalid fields are dropped. Auto-accept happens only on an exact part-number match to a human-verified catalog part. AI never creates verified data.</li>
+</ul>
+<h2>5. Photos</h2>
+<p><code class="notranslate">POST /v1/inventory/:id/photos</code> (multipart field <code class="notranslate">file</code>). JPEG/PNG/WebP are detected from the file's bytes rather than trusting the client. Photos are size-limited and SHA-256 hashed, and stored in <code class="notranslate">STORAGE=local</code> (<code class="notranslate">UPLOAD_DIR</code>) or <code class="notranslate">STORAGE=s3</code> (AWS, MinIO, R2, B2). They are served at <code class="notranslate">GET /v1/photos/:id</code> and locked once the item is verified.</p>
+<h2>6. Rider fit (mechanical feasibility, not a bike fit)</h2>
+<p><code class="notranslate">POST /v1/fit/check</code> and <code class="notranslate">POST /v1/fit/frames</code> check standover clearance per discipline, plus whether the seatpost can reach saddle height (inseam × 0.883, or a supplied saddle height) without breaching minimum insertion or bottoming out. Every assumption is returned with the answer. Reach and stack <em>preference</em> is deliberately not judged.</p>
+<h2>7. Seed data — read this</h2>
+<p><code class="notranslate">npm run seed</code> loads <strong>135 catalog parts</strong> (72 verified definitional, 63 <code class="notranslate">needs_review</code>) and <strong>9 bikes</strong>:</p>
+<ul>
+<li><strong>Donor archetypes:</strong> 80s steel road, 90s rigid MTB, 2000s V-brake hardtail, 2010s 29er, <strong>Dutch city bike (Nexus 3 + coaster)</strong>, <strong>fixed/single-speed</strong>.</li>
+<li><strong>Retail bikes:</strong> Trek Marlin 5 Gen 2, Giant Escape 3, Decathlon Triban RC 120.</li>
+<li><strong>Kits:</strong> Bafang BBS02 conversion (motor, crank arms, Hailong-style battery, display) and a cable dropper + lever.</li>
+</ul>
+<p>Generic/definitional parts are seeded as verified. <strong>Branded and bike-specific values were entered from general knowledge and are <code class="notranslate">needs_review</code>.</strong> That includes derailleur capacities, frame/fork geometry and A2C, chainlines, caliper rotor-thickness ranges, BBS02 specs and the Nexus hub's spacing. Verify them against manufacturer sheets before relying on the no-return promise.</p>
+<h2>8. API (v1)</h2>
+<p><strong>Workshop UI:</strong> <code class="notranslate">/app/</code> (see above). <strong>Interactive docs:</strong> open <code class="notranslate">http://localhost:3000/docs</code> (Swagger UI, "Try it out" enabled). The OpenAPI JSON is at <code class="notranslate">/docs/json</code>; import it into Postman/Insomnia or generate a typed client for the e-commerce app. Request schemas are generated from the same Zod schemas the handlers validate with, so they can't drift, and a test fails if a route is added without docs. <code class="notranslate">GET /</code> returns a JSON index, or redirects browsers to <code class="notranslate">/docs</code>.</p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">GET /v1/registry</code></td>
+<td>Part types, slots, required fields, measurements, standards, connections</td>
+</tr>
+<tr>
+<td><code class="notranslate">POST /v1/compat/check</code></td>
+<td>Stateless pair or whole-build check</td>
+</tr>
+<tr>
+<td><code class="notranslate">GET/POST /v1/catalog-parts</code>, <code class="notranslate">GET/PATCH /:id</code>, <code class="notranslate">POST /:id/verify</code>, <code class="notranslate">GET /:id/neighbours</code></td>
+<td>Catalog + graph neighbours</td>
+</tr>
+<tr>
+<td><code class="notranslate">GET /v1/graph/interfaces[/:port/:value]</code>, <code class="notranslate">GET /v1/graph/export?compat=true</code>, <code class="notranslate">POST /v1/graph/rebuild</code></td>
+<td>Graph</td>
+</tr>
+<tr>
+<td><code class="notranslate">GET/POST /v1/bike-models</code>, <code class="notranslate">GET /:id</code>, <code class="notranslate">GET /:id/fits?slot=</code>, <code class="notranslate">POST /:id/builds</code></td>
+<td>Retail bikes and archetypes</td>
+</tr>
+<tr>
+<td><code class="notranslate">GET/POST /v1/donor-bikes</code>, <code class="notranslate">GET /:id</code>, <code class="notranslate">POST /:id/strip</code></td>
+<td>Intake</td>
+</tr>
+<tr>
+<td><code class="notranslate">GET/POST /v1/inventory</code>, <code class="notranslate">GET/PATCH /:id</code>, <code class="notranslate">POST /:id/{categorize,link,measurements,transition}</code>, <code class="notranslate">GET /:id/{sellability,compatible-bikes}</code></td>
+<td>Stock lifecycle</td>
+</tr>
+<tr>
+<td><code class="notranslate">POST /v1/inventory/:id/photos</code>, <code class="notranslate">GET/DELETE /v1/photos/:id</code></td>
+<td>Photos</td>
+</tr>
+<tr>
+<td><code class="notranslate">POST /v1/categorize</code>, <code class="notranslate">GET /v1/categorizations</code>, <code class="notranslate">POST /:id/{accept,reject}</code></td>
+<td>AI queue</td>
+</tr>
+<tr>
+<td><code class="notranslate">POST /v1/builds</code>, <code class="notranslate">GET /:id</code>, <code class="notranslate">PUT/DELETE /:id/slots/:slot</code>, <code class="notranslate">GET /:id/candidates?slot=</code></td>
+<td>Frankenstein builds (<code class="notranslate">scanned</code> / <code class="notranslate">truncated</code> reported)</td>
+</tr>
+<tr>
+<td><code class="notranslate">POST /v1/fit/check</code>, <code class="notranslate">POST /v1/fit/frames</code></td>
+<td>Rider fit</td>
+</tr>
+<tr>
+<td><code class="notranslate">GET/PUT /v1/settings/tire-rim-table</code></td>
+<td>Load your verified ETRTO chart (persisted; graph rebuilt)</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p>Send <code class="notranslate">x-api-key</code> when <code class="notranslate">API_KEYS</code> is set and <code class="notranslate">x-actor</code> for the audit trail. Prices are integers in minor units (cents). New records use <code class="notranslate">DEFAULT_CURRENCY</code> (USD unless set); each donor and item stores its own currency.</p>
+<h2>9. Honest limits</h2>
+<ul>
+<li><strong>Tables are only as good as their data.</strong> The cross-compatibility tables list only combinations I'm confident are commonly documented, and they stay <code class="notranslate">conditional</code>. The default tyre/rim table matches the ISO points I could confirm, but it <strong>is not the official ETRTO chart</strong>: load yours via the settings endpoint. The chainline-from-spacing table is approximate.</li>
+<li><strong>E-bike:</strong> motor-mount and system compatibility is exact-match on proprietary standards. Not checked: firmware/region speed limits, connector pinouts (flagged as a condition for generic batteries), or chainring offsets on conversion kits.</li>
+<li><strong>Untested against live services:</strong> the vision path is tested with a fake model, not a live one, and the S3 path is written but not tested against a real bucket (local storage is tested).</li>
+<li><strong>Not modelled yet:</strong> full-suspension rear shocks (eye-to-eye/stroke/mounts), electronic shifting (Di2/AXS), pedals and cleats, rack/fender/kickstand mounts, tubeless valves, spoke/hub internals. Each is a schema field plus a connection rule; the engine and graph pick it up automatically.</li>
+<li><strong>Candidate search</strong> evaluates every graph-prefiltered row up to <code class="notranslate">CANDIDATE_MAX_SCAN</code> (default 50k) and reports <code class="notranslate">truncated</code> if it stops.</li>
+</ul>
+<h2>Contributing</h2>
+<p>Contributions are welcome, from new compatibility rules to catalog corrections with a source. Start with <a href="CONTRIBUTING.md">CONTRIBUTING.md</a> and the step-by-step guide to <a href="docs/adding-a-rule.md">adding a rule</a>; open work is listed in <a href="docs/ROADMAP.md">docs/ROADMAP.md</a> and on issues labelled <code class="notranslate">good first issue</code>. Please report security issues privately (see <a href="SECURITY.md">SECURITY.md</a>).</p>
+<h2>License</h2>
+<p><a href="LICENSE">Apache License 2.0</a>. See <a href="NOTICE">NOTICE</a> for attribution and bundled third-party components.</p></article>
+<footer><a href="https://github.com/ZiadtahaM/BIKE-0">View on GitHub</a></footer>
+</main></body></html>
